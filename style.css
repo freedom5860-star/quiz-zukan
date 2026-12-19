@@ -116,7 +116,7 @@ header {
 .choice rt { font-size: 0.55em; }
 .choice:disabled { color: #222; cursor: default; }
 .choice.correct { border-width: 4px; font-weight: bold; }
-.choice.wrong { border-style: dashed; color: #777; }
+.choice.wrong { border-style: dashed; color: #595959; }
 
 .feedback {
   border: 2px solid #333;
