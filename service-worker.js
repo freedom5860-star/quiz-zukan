@@ -4,7 +4,7 @@
    HTML/JS/CSS/JSON はネットワーク優先で更新を取り込み、
    オフライン時はキャッシュへ落とす。アイコンはキャッシュ優先。 */
 const CACHE_PREFIX = 'quiz-zukan-';
-const CACHE_NAME = CACHE_PREFIX + 'v2';
+const CACHE_NAME = CACHE_PREFIX + 'v3';
 const ASSETS = [
   './',
   'index.html',
@@ -12,8 +12,7 @@ const ASSETS = [
   'app.js',
   'questions.json',
   'manifest.webmanifest',
-  'icon-192.png',
-  'icon-512.png',
+  'icon.svg',
 ];
 
 self.addEventListener('install', (event) => {
