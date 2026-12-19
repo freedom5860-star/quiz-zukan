@@ -1,1 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#263238"/><text x="256" y="330" font-size="240" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-weight="bold">銃</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#f7f0dc"/>
+  <!-- open book -->
+  <path d="M256 150 C215 118 150 108 88 124 L88 372 C150 356 215 366 256 398 C297 366 362 356 424 372 L424 124 C362 108 297 118 256 150 Z"
+        fill="#fffdf5" stroke="#7a5a34" stroke-width="22" stroke-linejoin="round"/>
+  <path d="M256 150 L256 398" stroke="#7a5a34" stroke-width="14"/>
+  <!-- page lines -->
+  <path d="M126 196 C165 186 205 190 232 204 M126 248 C165 238 205 242 232 256 M126 300 C165 290 205 294 232 308"
+        fill="none" stroke="#c9b183" stroke-width="15" stroke-linecap="round"/>
+  <path d="M386 196 C347 186 307 190 280 204 M386 248 C347 238 307 242 280 256 M386 300 C347 290 307 294 280 308"
+        fill="none" stroke="#c9b183" stroke-width="15" stroke-linecap="round"/>
+  <!-- question mark badge (? is drawn as a path, no font dependency) -->
+  <circle cx="256" cy="252" r="86" fill="#e65a00" stroke="#fffdf5" stroke-width="14"/>
+  <path d="M222 228 C222 205 238 194 256 194 C274 194 290 206 290 224 C290 242 272 248 256 260 L256 274"
+        fill="none" stroke="#ffffff" stroke-width="30" stroke-linecap="round"/>
+  <circle cx="256" cy="304" r="16" fill="#ffffff"/>
+</svg>
