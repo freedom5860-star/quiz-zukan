@@ -1,0 +1,105 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: sans-serif;
+  background: #eee;
+  color: #222;
+}
+
+.phone {
+  max-width: 430px;
+  margin: 0 auto;
+  background: #fff;
+  min-height: 100dvh;
+  padding: 12px;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 2px solid #333;
+  padding-bottom: 8px;
+}
+
+.app-name { font-size: 24px; font-weight: bold; }
+.theme { font-size: 20px; font-weight: bold; }
+.theme rt { font-size: 0.55em; font-weight: normal; }
+
+.illustration {
+  border: 2px dashed #777;
+  background: repeating-linear-gradient(45deg, #fff, #fff 12px, #f2f2f2 12px, #f2f2f2 24px);
+  min-height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 16px;
+  margin-top: 14px;
+  color: #555;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.question {
+  font-size: 22px;
+  font-weight: bold;
+  line-height: 1.6;
+  margin: 16px 0 12px;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.choice {
+  min-height: 72px;
+  font-size: 18px;
+  line-height: 1.5;
+  background: #fff;
+  border: 2px solid #333;
+  padding: 10px 8px;
+  cursor: pointer;
+}
+
+.choice rt { font-size: 0.55em; }
+.choice:disabled { color: #222; cursor: default; }
+.choice.correct { border-width: 4px; font-weight: bold; }
+.choice.wrong { border-style: dashed; color: #777; }
+
+.feedback {
+  border: 2px solid #333;
+  padding: 12px;
+  margin-top: 14px;
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.feedback rt { font-size: 0.55em; }
+
+.next {
+  width: 100%;
+  min-height: 64px;
+  margin-top: 12px;
+  font-size: 20px;
+  font-weight: bold;
+  background: #ddd;
+  border: 2px solid #333;
+  cursor: pointer;
+}
+
+.question:focus { outline: none; }
+.choice:focus-visible, .next:focus-visible {
+  outline: 3px solid #005fcc;
+  outline-offset: 2px;
+}
+.save-warning {
+  border: 2px dashed #333;
+  padding: 10px 12px;
+  margin-top: 12px;
+  font-size: 16px;
+  line-height: 1.6;
+}

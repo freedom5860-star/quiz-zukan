@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>クイズずかん 銃編</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="phone">
+  <header>
+    <div class="app-name">クイズずかん</div>
+    <div class="theme"><ruby>銃<rt>じゅう</rt></ruby>編</div>
+  </header>
+
+  <div class="illustration" id="illustration" aria-label="えの ばしょ"></div>
+  <p class="question" id="question" tabindex="-1">よみこみちゅう…</p>
+  <div class="choices" id="choices"></div>
+  <div class="feedback" id="feedback" aria-live="polite" hidden></div>
+  <button class="next" id="next" type="button" hidden>つぎへ</button>
+  <p class="save-warning" id="save-warning" role="status" hidden>きろくを ほぞんできませんでした。とじると、つづきから はじめられないことが あります。</p>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
