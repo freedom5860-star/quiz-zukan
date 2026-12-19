@@ -375,6 +375,41 @@ function computeZoomLayout(containerWidth, containerHeight, naturalWidth, natura
   };
 }
 
+/* 全体像のリング: object-fit: contain の余白を除いた表示矩形の中で
+   focus（画像内の%座標）がリング中心に来る配置を返す。 */
+function computeRingLayout(containerWidth, containerHeight, naturalWidth, naturalHeight, focus) {
+  const scale = Math.min(containerWidth / naturalWidth, containerHeight / naturalHeight);
+  const dw = naturalWidth * scale;
+  const dh = naturalHeight * scale;
+  return {
+    left: (containerWidth - dw) / 2 + (focus.x / 100) * dw,
+    top: (containerHeight - dh) / 2 + (focus.y / 100) * dh,
+  };
+}
+
+/* 回答後のイラスト縮小判定。
+   全体（解説・「つぎへ」含む）が画面高さに収まる場合は縮めない。
+   収まらない場合だけ、はみ出す分を全体像と拡大図で分け合って縮める。
+   下限まで縮めても収まらない場合は下限で止め、スクロールを許容する。 */
+const FIT_MAIN_MIN_HEIGHT = 64;
+const FIT_ZOOM_MIN_HEIGHT = 84;
+function computeFitShrink(totalHeight, viewportHeight, mainHeight, zoomHeight) {
+  const overflow = totalHeight - viewportHeight;
+  if (overflow <= 0) return { mainHeight: mainHeight, zoomHeight: zoomHeight, shrunk: 0 };
+  const mainRoom = Math.max(0, mainHeight - FIT_MAIN_MIN_HEIGHT);
+  const zoomRoom = zoomHeight > 0 ? Math.max(0, zoomHeight - FIT_ZOOM_MIN_HEIGHT) : 0;
+  const room = mainRoom + zoomRoom;
+  if (room <= 0) return { mainHeight: mainHeight, zoomHeight: zoomHeight, shrunk: 0 };
+  const shrink = Math.min(overflow, room);
+  const mainShrink = shrink * mainRoom / room;
+  const zoomShrink = shrink - mainShrink;
+  return {
+    mainHeight: mainHeight - mainShrink,
+    zoomHeight: zoomHeight > 0 ? zoomHeight - zoomShrink : zoomHeight,
+    shrunk: shrink,
+  };
+}
+
 /* ---------- ブラウザ表示 ---------- */
 
 function initApp() {
@@ -383,6 +418,7 @@ function initApp() {
   const zoomEl = document.getElementById('illustration-zoom');
   const zoomImg = document.getElementById('illustration-zoom-img');
   const questionEl = document.getElementById('question');
+  const questionIdEl = document.getElementById('question-id');
   const choicesEl = document.getElementById('choices');
   const feedbackEl = document.getElementById('feedback');
   const nextButton = document.getElementById('next');
@@ -428,19 +464,16 @@ function initApp() {
       if (showZoom) {
         // object-fit: contain の余白を除いた実際の表示矩形に対して位置決めする
         const applyRing = () => {
-          const cw = illustrationImg.clientWidth;
-          const ch = illustrationImg.clientHeight;
-          const nw = illustrationImg.naturalWidth;
-          const nh = illustrationImg.naturalHeight;
-          if (!cw || !nw) return;
-          const scale = Math.min(cw / nw, ch / nh);
-          const dw = nw * scale;
-          const dh = nh * scale;
-          focusRing.style.left = ((cw - dw) / 2 + (focus.x / 100) * dw) + 'px';
-          focusRing.style.top = ((ch - dh) / 2 + (focus.y / 100) * dh) + 'px';
+          if (!illustrationImg.clientWidth || !illustrationImg.naturalWidth) return;
+          const pos = computeRingLayout(
+            illustrationImg.clientWidth, illustrationImg.clientHeight,
+            illustrationImg.naturalWidth, illustrationImg.naturalHeight, focus);
+          focusRing.style.left = pos.left + 'px';
+          focusRing.style.top = pos.top + 'px';
         };
+        // 画像差し替え直後は旧画像の寸法で計算しないよう、読み込み完了時にも合わせ直す
+        illustrationImg.onload = applyRing;
         if (illustrationImg.complete && illustrationImg.naturalWidth > 0) applyRing();
-        else illustrationImg.onload = applyRing;
       }
     }
     if (zoomEl) {
@@ -456,10 +489,26 @@ function initApp() {
           zoomImg.style.top = layout.top + 'px';
         };
         zoomImg.onerror = () => { zoomEl.hidden = true; };
+        zoomImg.onload = applyZoom;
         if (zoomImg.complete && zoomImg.naturalWidth > 0) applyZoom();
-        else zoomImg.onload = applyZoom;
       }
     }
+  }
+
+  /* 回答後、全体が画面に収まらないときだけイラストを必要な分だけ縮める */
+  function fitIllustration() {
+    illustrationImg.style.maxHeight = '';
+    if (zoomEl) zoomEl.style.height = '';
+    if (!state || !state.answered) return;
+    const mainHeight = illustrationImg.getBoundingClientRect().height;
+    const zoomHeight = zoomEl && !zoomEl.hidden ? zoomEl.getBoundingClientRect().height : 0;
+    if (!mainHeight) return;
+    const totalHeight = nextButton.getBoundingClientRect().bottom + window.scrollY + 24;
+    const viewportHeight = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+    const fit = computeFitShrink(totalHeight, viewportHeight, mainHeight, zoomHeight);
+    if (fit.shrunk <= 0) return;
+    illustrationImg.style.maxHeight = fit.mainHeight + 'px';
+    if (zoomHeight > 0) zoomEl.style.height = fit.zoomHeight + 'px';
   }
 
   function render(focusTarget) {
@@ -468,6 +517,7 @@ function initApp() {
     if (phoneEl) phoneEl.classList.toggle('answered', !!state.answered);
     renderIllustration(question);
     questionEl.innerHTML = rubyToHtml(question.question);
+    if (questionIdEl) questionIdEl.textContent = question.id;
     choicesEl.innerHTML = '';
     state.choiceOrder.forEach((originalIndex) => {
       const button = document.createElement('button');
@@ -511,13 +561,25 @@ function initApp() {
       feedbackEl.hidden = true;
       nextButton.hidden = true;
     }
+    fitIllustration();
+    renderIllustration(question);
+    // 画像読み込み前は高さを測れないため、読み込み完了時にもう一度判定する
+    if (state.answered && !illustrationImg.complete) {
+      illustrationImg.addEventListener('load', () => {
+        fitIllustration();
+        renderIllustration(question);
+      }, { once: true });
+    }
     if (focusTarget === 'next' && !nextButton.hidden) nextButton.focus();
     if (focusTarget === 'question') questionEl.focus();
   }
 
   // 画面回転・幅変更でもリングと拡大位置を合わせ直す
   window.addEventListener('resize', () => {
-    if (state && byId[state.currentId]) renderIllustration(byId[state.currentId]);
+    if (state && byId[state.currentId]) {
+      fitIllustration();
+      renderIllustration(byId[state.currentId]);
+    }
   });
 
   nextButton.addEventListener('click', () => {
@@ -575,6 +637,10 @@ if (typeof module !== 'undefined' && module.exports) {
     saveToStorage,
     loadFromStorage,
     computeZoomLayout,
+    computeRingLayout,
+    computeFitShrink,
+    FIT_MAIN_MIN_HEIGHT,
+    FIT_ZOOM_MIN_HEIGHT,
     ZOOM_SCALE,
   };
 }

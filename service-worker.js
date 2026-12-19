@@ -4,7 +4,7 @@
    HTML/JS/CSS/JSON はネットワーク優先で更新を取り込み、
    オフライン時はキャッシュへ落とす。アイコンはキャッシュ優先。 */
 const CACHE_PREFIX = 'quiz-zukan-';
-const CACHE_NAME = CACHE_PREFIX + 'v6';
+const CACHE_NAME = CACHE_PREFIX + 'v7';
 const ASSETS = [
   './',
   'index.html',

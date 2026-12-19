@@ -115,9 +115,8 @@ header {
   background: #fff;
 }
 
-/* 答えた後は拡大図を縮め、解説と「つぎへ」を1画面に収める */
-.phone.answered .illustration-zoom { height: 104px; }
-.phone.answered .illustration-main img { max-height: 92px; }
+/* 答えた後のイラスト縮小は app.js が判定する。
+   解説と「つぎへ」が画面に収まる場合は縮めず、収まらない分だけ縮める。 */
 
 .zoom-tag {
   position: absolute;
@@ -148,7 +147,7 @@ header {
   height: 9px;
   background: var(--theme-marker);
   margin-top: -4px;
-  transform: rotate(-38deg);
+  transform: rotate(-38deg) translateX(17px);
   transform-origin: 0 50%;
   pointer-events: none;
   z-index: 2;
@@ -170,6 +169,17 @@ header {
   margin: 16px 2px 12px;
 }
 .question rt { font-size: .55em; }
+
+/* デバッグ用問題ID。子供の邪魔にならないよう小さく薄く、右下に置く */
+.question-id {
+  margin: -10px 2px 2px;
+  line-height: 1;
+  text-align: right;
+  font-size: 11px;
+  color: var(--muted);
+  opacity: .75;
+  user-select: none;
+}
 
 .choices {
   display: grid;
@@ -195,8 +205,12 @@ header {
 .choice rt { font-size: .55em; }
 .choice:disabled { cursor: default; }
 
-/* 答えた後の選択肢は押せないので少し低くし、解説の場所を空ける */
+/* 答えた後の選択肢は押せないので少し低くし、解説の場所を空ける。
+   間隔も少し詰め、イラストの縮小量を最小にする（読みやすさは維持） */
 .phone.answered .choice { min-height: 62px; }
+.phone.answered .choices { gap: 9px; }
+.phone.answered .feedback { margin-top: 10px; }
+.phone.answered .next { margin-top: 10px; }
 
 /* 正誤は色だけでなく ○× 記号（app.js が付ける）と文字でも示す */
 .choice.correct {
@@ -267,13 +281,10 @@ header {
   .question { font-size: 21px; }
   .choice { font-size: 17px; }
   .illustration-zoom { height: 160px; }
-  .phone.answered .illustration-zoom { height: 96px; }
 }
 
 /* 横向きで高さが短いときは絵を低くし、スクロール量を減らす */
 @media (max-height: 500px) {
   .illustration-main img { max-height: 130px; }
   .illustration-zoom { height: 120px; }
-  .phone.answered .illustration-zoom { height: 88px; }
-  .phone.answered .illustration-main img { max-height: 100px; }
 }
