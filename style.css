@@ -207,6 +207,7 @@ header {
 
 /* 答えた後の選択肢は押せないので少し低くし、解説の場所を空ける。
    間隔も少し詰め、イラストの縮小量を最小にする（読みやすさは維持） */
+.phone.answered { padding-bottom: 8px; }
 .phone.answered .choice { min-height: 62px; }
 .phone.answered .choices { gap: 9px; }
 .phone.answered .feedback { margin-top: 10px; }

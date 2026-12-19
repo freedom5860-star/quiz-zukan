@@ -393,6 +393,7 @@ function computeRingLayout(containerWidth, containerHeight, naturalWidth, natura
    下限まで縮めても収まらない場合は下限で止め、スクロールを許容する。 */
 const FIT_MAIN_MIN_HEIGHT = 64;
 const FIT_ZOOM_MIN_HEIGHT = 84;
+const FIT_BOTTOM_MARGIN = 8; // 「つぎへ」の下に確保する余白（スクロール回避を優先し小さめ）
 function computeFitShrink(totalHeight, viewportHeight, mainHeight, zoomHeight) {
   const overflow = totalHeight - viewportHeight;
   if (overflow <= 0) return { mainHeight: mainHeight, zoomHeight: zoomHeight, shrunk: 0 };
@@ -503,7 +504,9 @@ function initApp() {
     const mainHeight = illustrationImg.getBoundingClientRect().height;
     const zoomHeight = zoomEl && !zoomEl.hidden ? zoomEl.getBoundingClientRect().height : 0;
     if (!mainHeight) return;
-    const totalHeight = nextButton.getBoundingClientRect().bottom + window.scrollY + 24;
+    // 保存失敗の警告文が「つぎへ」の後ろに出ている場合は、その下端まで含める
+    const bottomEl = saveWarningEl && !saveWarningEl.hidden ? saveWarningEl : nextButton;
+    const totalHeight = bottomEl.getBoundingClientRect().bottom + window.scrollY + FIT_BOTTOM_MARGIN;
     const viewportHeight = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
     const fit = computeFitShrink(totalHeight, viewportHeight, mainHeight, zoomHeight);
     if (fit.shrunk <= 0) return;
@@ -641,6 +644,7 @@ if (typeof module !== 'undefined' && module.exports) {
     computeFitShrink,
     FIT_MAIN_MIN_HEIGHT,
     FIT_ZOOM_MIN_HEIGHT,
+    FIT_BOTTOM_MARGIN,
     ZOOM_SCALE,
   };
 }
