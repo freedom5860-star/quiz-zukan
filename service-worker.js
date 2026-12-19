@@ -4,12 +4,13 @@
    HTML/JS/CSS/JSON はネットワーク優先で更新を取り込み、
    オフライン時はキャッシュへ落とす。アイコンはキャッシュ優先。 */
 const CACHE_PREFIX = 'quiz-zukan-';
-const CACHE_NAME = CACHE_PREFIX + 'v3';
+const CACHE_NAME = CACHE_PREFIX + 'v4';
 const ASSETS = [
   './',
   'index.html',
   'style.css',
   'app.js',
+  'images.js',
   'questions.json',
   'manifest.webmanifest',
   'icon.svg',
@@ -50,7 +51,7 @@ self.addEventListener('fetch', (event) => {
       fetch(event.request).then((response) => {
         if (response.ok) {
           const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)));
         }
         return response;
       }).catch(() => caches.match(event.request).then((cached) => {
@@ -68,7 +69,7 @@ self.addEventListener('fetch', (event) => {
       return fetch(event.request).then((response) => {
         if (response.ok) {
           const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)));
         }
         return response;
       });

@@ -1,7 +1,7 @@
 'use strict';
 
-/* クイズずかん 銃編 コア試作
-   コア機能のみ: カード・ゲージ・報酬・効果音・読み上げは入れない。 */
+/* クイズずかん 銃編
+   コア機能＋イラスト（全体像＋部品拡大）。カード・ゲージ・報酬・効果音・読み上げは入れない。 */
 
 const SAVE_KEY = 'quiz-zukan-save-v1';
 const SAVE_VERSION = 1;
@@ -358,10 +358,30 @@ function loadFromStorage(storage, questions, rng) {
   return restored || createState(questions, rng);
 }
 
+/* ---------- イラスト表示 ---------- */
+
+const ZOOM_SCALE = 2.6;
+
+/* 部品拡大: focus（画像内の%座標）が拡大枠の中央に来る配置を返す。
+   拡大画像の幅は枠幅の ZOOM_SCALE 倍。 */
+function computeZoomLayout(containerWidth, containerHeight, naturalWidth, naturalHeight, focus) {
+  const width = containerWidth * ZOOM_SCALE;
+  const height = naturalWidth > 0 ? width * naturalHeight / naturalWidth : width;
+  return {
+    width: width,
+    height: height,
+    left: containerWidth / 2 - (focus.x / 100) * width,
+    top: containerHeight / 2 - (focus.y / 100) * height,
+  };
+}
+
 /* ---------- ブラウザ表示 ---------- */
 
 function initApp() {
-  const illustrationEl = document.getElementById('illustration');
+  const illustrationImg = document.getElementById('illustration-img');
+  const focusRing = document.getElementById('focus-ring');
+  const zoomEl = document.getElementById('illustration-zoom');
+  const zoomImg = document.getElementById('illustration-zoom-img');
   const questionEl = document.getElementById('question');
   const choicesEl = document.getElementById('choices');
   const feedbackEl = document.getElementById('feedback');
@@ -386,10 +406,64 @@ function initApp() {
     return saved;
   }
 
+  function renderIllustration(question) {
+    const images = (typeof window !== 'undefined' && window.QUIZ_IMAGES) || {};
+    const src = images[question.image] || '';
+    // altは答えを漏らさない汎用文にする。拡大時は注目箇所の案内を足す
+    illustrationImg.alt = (question.focus && question.focus.zoom)
+      ? 'もんだいの え。オレンジの わと かくだいした ところを みて こたえてね'
+      : 'もんだいの え';
+    illustrationImg.hidden = !src;
+    illustrationImg.onerror = () => {
+      illustrationImg.hidden = true;
+      if (focusRing) focusRing.hidden = true;
+      if (zoomEl) zoomEl.hidden = true;
+    };
+    if (src && illustrationImg.getAttribute('src') !== src) illustrationImg.src = src;
+    const focus = question.focus;
+    const showZoom = !!(focus && focus.zoom && src);
+    if (focusRing) {
+      focusRing.hidden = !showZoom;
+      if (showZoom) {
+        // object-fit: contain の余白を除いた実際の表示矩形に対して位置決めする
+        const applyRing = () => {
+          const cw = illustrationImg.clientWidth;
+          const ch = illustrationImg.clientHeight;
+          const nw = illustrationImg.naturalWidth;
+          const nh = illustrationImg.naturalHeight;
+          if (!cw || !nw) return;
+          const scale = Math.min(cw / nw, ch / nh);
+          const dw = nw * scale;
+          const dh = nh * scale;
+          focusRing.style.left = ((cw - dw) / 2 + (focus.x / 100) * dw) + 'px';
+          focusRing.style.top = ((ch - dh) / 2 + (focus.y / 100) * dh) + 'px';
+        };
+        if (illustrationImg.complete && illustrationImg.naturalWidth > 0) applyRing();
+        else illustrationImg.onload = applyRing;
+      }
+    }
+    if (zoomEl) {
+      zoomEl.hidden = !showZoom;
+      if (showZoom) {
+        if (zoomImg.getAttribute('src') !== src) zoomImg.src = src;
+        const applyZoom = () => {
+          const layout = computeZoomLayout(
+            zoomEl.clientWidth, zoomEl.clientHeight,
+            zoomImg.naturalWidth, zoomImg.naturalHeight, focus);
+          zoomImg.style.width = layout.width + 'px';
+          zoomImg.style.left = layout.left + 'px';
+          zoomImg.style.top = layout.top + 'px';
+        };
+        zoomImg.onerror = () => { zoomEl.hidden = true; };
+        if (zoomImg.complete && zoomImg.naturalWidth > 0) applyZoom();
+        else zoomImg.onload = applyZoom;
+      }
+    }
+  }
+
   function render(focusTarget) {
     const question = byId[state.currentId];
-    // 絵が入るまでは答えの手がかりにならない汎用プレースホルダーにする
-    illustrationEl.textContent = 'えの ばしょ';
+    renderIllustration(question);
     questionEl.innerHTML = rubyToHtml(question.question);
     choicesEl.innerHTML = '';
     state.choiceOrder.forEach((originalIndex) => {
@@ -433,6 +507,11 @@ function initApp() {
     if (focusTarget === 'next' && !nextButton.hidden) nextButton.focus();
     if (focusTarget === 'question') questionEl.focus();
   }
+
+  // 画面回転・幅変更でもリングと拡大位置を合わせ直す
+  window.addEventListener('resize', () => {
+    if (state && byId[state.currentId]) renderIllustration(byId[state.currentId]);
+  });
 
   nextButton.addEventListener('click', () => {
     if (advance(state, questions, rng)) {
@@ -488,5 +567,7 @@ if (typeof module !== 'undefined' && module.exports) {
     isValidState,
     saveToStorage,
     loadFromStorage,
+    computeZoomLayout,
+    ZOOM_SCALE,
   };
 }

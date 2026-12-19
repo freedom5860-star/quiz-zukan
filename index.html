@@ -16,13 +16,23 @@
     <div class="theme"><ruby>銃<rt>じゅう</rt></ruby>編</div>
   </header>
 
-  <div class="illustration" id="illustration" aria-label="えの ばしょ"></div>
+  <div class="illustration" id="illustration">
+    <div class="illustration-main">
+      <img id="illustration-img" alt="もんだいの え">
+      <span class="focus-ring" id="focus-ring" hidden></span>
+    </div>
+    <div class="illustration-zoom" id="illustration-zoom" hidden>
+      <img id="illustration-zoom-img" alt="" aria-hidden="true">
+      <span class="zoom-arrow" aria-hidden="true"></span>
+    </div>
+  </div>
   <p class="question" id="question" tabindex="-1">よみこみちゅう…</p>
   <div class="choices" id="choices"></div>
   <div class="feedback" id="feedback" aria-live="polite" hidden></div>
   <button class="next" id="next" type="button" hidden>つぎへ</button>
   <p class="save-warning" id="save-warning" role="status" hidden>きろくを ほぞんできませんでした。とじると、つづきから はじめられないことが あります。</p>
 </main>
+<script src="images.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
