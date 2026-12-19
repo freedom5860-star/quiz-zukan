@@ -1,64 +1,136 @@
+/* クイズずかん 共通土台デザイン「明るいずかん」
+   レイアウト・ボタン形・正誤表示は全テーマ共通。
+   テーマらしさは下の [data-theme] のアクセント色だけで出す。
+   新テーマ追加時は [data-theme="..."] の色定義を1つ足し、
+   index.html の <html data-theme="..."> を切り替える。 */
+
+:root {
+  /* 共通土台（生成りの紙面・茶色の枠） */
+  --paper: #f7f0dc;
+  --page: #fffdf5;
+  --ink: #2b2118;
+  --frame: #7a5a34;
+  --frame-shadow: #e3d3ae;
+  --muted: #6f5b45;
+  --correct: #1e6b3c;
+  --wrong: #b3261e;
+  --focus: #005fcc;
+  /* テーマ色の既定値（data-theme で上書き） */
+  --theme-accent: #b84a00;
+  --theme-accent-strong: #a63e00;
+  --theme-accent-dark: #6e2900;
+  --theme-accent-soft: #fdeeda;
+  --theme-marker: #e65a00;
+}
+
+/* 銃編：オレンジ系 */
+[data-theme="gun"] {
+  --theme-accent: #b84a00;
+  --theme-accent-strong: #a63e00;
+  --theme-accent-dark: #6e2900;
+  --theme-accent-soft: #fdeeda;
+  --theme-marker: #e65a00;
+}
+
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
-  font-family: sans-serif;
-  background: #eee;
-  color: #222;
+  font-family: "Hiragino Maru Gothic ProN", "Noto Sans CJK JP", sans-serif;
+  background: #e9dcbc;
+  color: var(--ink);
 }
 
 .phone {
-  max-width: 430px;
+  max-width: 560px;
   margin: 0 auto;
-  background: #fff;
+  background: var(--paper);
   min-height: 100dvh;
-  padding: 12px;
+  padding: 16px 16px 24px;
 }
 
 header {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  border-bottom: 2px solid #333;
-  padding-bottom: 8px;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 4px double var(--frame);
+  padding-bottom: 9px;
 }
 
-.app-name { font-size: 24px; font-weight: bold; }
-.theme { font-size: 20px; font-weight: bold; }
-.theme rt { font-size: 0.55em; font-weight: normal; }
+.app-name {
+  font-family: "Hiragino Mincho ProN", "Noto Serif CJK JP", serif;
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: .02em;
+}
 
+.theme {
+  font-size: 19px;
+  font-weight: 800;
+  padding: 7px 13px;
+  background: var(--theme-accent-soft);
+  border: 3px solid var(--theme-accent);
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.theme rt { font-size: .55em; font-weight: 600; }
+
+/* 絵は白いページ枠内（白背景イラストをそのまま置く。透過化しない） */
 .illustration {
-  border: 2px solid #333;
-  background: #fff;
+  background: var(--page);
+  border: 4px solid var(--frame);
+  border-radius: 8px;
+  box-shadow: 5px 5px 0 var(--frame-shadow);
   margin-top: 14px;
-  padding: 8px;
+  padding: 10px;
 }
 
 .illustration-main { position: relative; }
 .illustration-main img {
   display: block;
   width: 100%;
-  max-height: 200px;
+  max-height: 210px;
   object-fit: contain;
 }
 
 .focus-ring {
   position: absolute;
-  width: 44px;
-  height: 44px;
-  margin: -22px 0 0 -22px;
-  border: 4px solid #e65a00;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border: 5px solid var(--theme-marker);
   border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff;
   pointer-events: none;
 }
 
 .illustration-zoom {
   position: relative;
-  height: 160px;
-  margin-top: 8px;
-  border: 2px solid #e65a00;
+  height: 188px;
+  margin-top: 9px;
+  border: 3px solid var(--theme-accent);
+  border-radius: 6px;
   overflow: hidden;
   background: #fff;
+}
+
+/* 答えた後は拡大図を縮め、解説と「つぎへ」を1画面に収める */
+.phone.answered .illustration-zoom { height: 104px; }
+.phone.answered .illustration-main img { max-height: 92px; }
+
+.zoom-tag {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 2;
+  font-size: 14px;
+  font-weight: 800;
+  padding: 3px 10px;
+  background: var(--theme-accent-strong);
+  color: #fff;
+  border-radius: 4px;
+  pointer-events: none;
 }
 
 .illustration-zoom img {
@@ -72,83 +144,136 @@ header {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 54px;
-  height: 8px;
-  background: #e65a00;
+  width: 58px;
+  height: 9px;
+  background: var(--theme-marker);
   margin-top: -4px;
   transform: rotate(-38deg);
   transform-origin: 0 50%;
   pointer-events: none;
+  z-index: 2;
 }
 .zoom-arrow::before {
   content: "";
   position: absolute;
-  left: -16px;
-  top: -9px;
+  left: -17px;
+  top: -10px;
   border-style: solid;
-  border-width: 13px 18px 13px 0;
-  border-color: transparent #e65a00 transparent transparent;
+  border-width: 14px 19px 14px 0;
+  border-color: transparent var(--theme-marker) transparent transparent;
 }
 
 .question {
-  font-size: 22px;
-  font-weight: bold;
-  line-height: 1.6;
-  margin: 16px 0 12px;
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.65;
+  margin: 16px 2px 12px;
 }
+.question rt { font-size: .55em; }
 
 .choices {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 11px;
 }
 
 .choice {
-  min-height: 72px;
-  font-size: 18px;
-  line-height: 1.5;
-  background: #fff;
-  border: 2px solid #333;
+  min-height: 86px;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.45;
+  font-family: inherit;
+  background: var(--page);
+  color: var(--ink);
+  border: 3px solid var(--frame);
+  border-radius: 10px;
   padding: 10px 8px;
   cursor: pointer;
+  overflow-wrap: anywhere;
 }
 
-.choice rt { font-size: 0.55em; }
-.choice:disabled { color: #222; cursor: default; }
-.choice.correct { border-width: 4px; font-weight: bold; }
-.choice.wrong { border-style: dashed; color: #595959; }
+.choice rt { font-size: .55em; }
+.choice:disabled { cursor: default; }
+
+/* 答えた後の選択肢は押せないので少し低くし、解説の場所を空ける */
+.phone.answered .choice { min-height: 62px; }
+
+/* 正誤は色だけでなく ○× 記号（app.js が付ける）と文字でも示す */
+.choice.correct {
+  background: var(--correct);
+  border-color: var(--correct);
+  color: #fff;
+}
+.choice.wrong {
+  border: 3px dashed var(--wrong);
+  color: var(--wrong);
+  background: #fdf0ef;
+}
+.choice.dim { color: var(--muted); border-color: #b39b78; }
 
 .feedback {
-  border: 2px solid #333;
-  padding: 12px;
+  background: var(--page);
+  border: 3px solid var(--correct);
+  border-radius: 10px;
+  padding: 13px 15px;
   margin-top: 14px;
   font-size: 18px;
-  line-height: 1.7;
+  line-height: 1.75;
 }
-
-.feedback rt { font-size: 0.55em; }
+.feedback.wrong { border-color: var(--wrong); }
+.feedback .mark { font-size: 21px; font-weight: 800; color: var(--correct); }
+.feedback.wrong .mark { color: var(--wrong); }
+.feedback rt { font-size: .55em; }
 
 .next {
   width: 100%;
-  min-height: 64px;
-  margin-top: 12px;
-  font-size: 20px;
-  font-weight: bold;
-  background: #ddd;
-  border: 2px solid #333;
+  min-height: 70px;
+  margin-top: 13px;
+  font-size: 21px;
+  font-weight: 800;
+  font-family: inherit;
+  background: var(--theme-accent-strong);
+  color: #fff;
+  border: 3px solid var(--theme-accent-dark);
+  border-radius: 10px;
+  box-shadow: 0 4px 0 var(--theme-accent-dark);
   cursor: pointer;
 }
+.next:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--theme-accent-dark); }
 
 .question:focus { outline: none; }
-.question:focus-visible { outline: 3px solid #005fcc; outline-offset: 2px; }
-.choice:focus-visible, .next:focus-visible {
-  outline: 3px solid #005fcc;
+.question:focus-visible,
+.choice:focus-visible,
+.next:focus-visible {
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
+
 .save-warning {
-  border: 2px dashed #333;
+  background: var(--page);
+  border: 3px dashed var(--wrong);
+  border-radius: 10px;
   padding: 10px 12px;
   margin-top: 12px;
   font-size: 16px;
   line-height: 1.6;
+}
+
+/* 狭い画面（320px級）でも文字とタップ領域を保つ */
+@media (max-width: 360px) {
+  .phone { padding: 12px 12px 20px; }
+  .app-name { font-size: 22px; }
+  .theme { font-size: 17px; padding: 5px 10px; }
+  .question { font-size: 21px; }
+  .choice { font-size: 17px; }
+  .illustration-zoom { height: 160px; }
+  .phone.answered .illustration-zoom { height: 96px; }
+}
+
+/* 横向きで高さが短いときは絵を低くし、スクロール量を減らす */
+@media (max-height: 500px) {
+  .illustration-main img { max-height: 130px; }
+  .illustration-zoom { height: 120px; }
+  .phone.answered .illustration-zoom { height: 88px; }
+  .phone.answered .illustration-main img { max-height: 100px; }
 }

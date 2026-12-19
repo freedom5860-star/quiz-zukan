@@ -386,6 +386,7 @@ function initApp() {
   const choicesEl = document.getElementById('choices');
   const feedbackEl = document.getElementById('feedback');
   const nextButton = document.getElementById('next');
+  const phoneEl = document.getElementById('phone');
   const saveWarningEl = document.getElementById('save-warning');
   const rng = Math.random;
   let questions = [];
@@ -463,6 +464,8 @@ function initApp() {
 
   function render(focusTarget) {
     const question = byId[state.currentId];
+    // 答えた後は拡大図が縮むため、先に状態クラスを付けてから配置を計算する
+    if (phoneEl) phoneEl.classList.toggle('answered', !!state.answered);
     renderIllustration(question);
     questionEl.innerHTML = rubyToHtml(question.question);
     choicesEl.innerHTML = '';
@@ -480,6 +483,9 @@ function initApp() {
         if (originalIndex === state.selectedIndex && originalIndex !== question.answerIndex) {
           button.classList.add('wrong');
         }
+        if (originalIndex !== question.answerIndex && originalIndex !== state.selectedIndex) {
+          button.classList.add('dim');
+        }
       }
       button.addEventListener('click', () => {
         const result = answerCurrent(state, questions, originalIndex, rng);
@@ -496,7 +502,8 @@ function initApp() {
       const head = correct
         ? '○ せいかい。'
         : '× こたえは ' + question.choices[question.answerIndex] + '。';
-      feedbackEl.innerHTML = rubyToHtml(head) + rubyToHtml(question.explanation);
+      feedbackEl.innerHTML = '<span class="mark">' + rubyToHtml(head) + '</span>' + rubyToHtml(question.explanation);
+      feedbackEl.classList.toggle('wrong', !correct);
       feedbackEl.hidden = false;
       nextButton.hidden = false;
     } else {

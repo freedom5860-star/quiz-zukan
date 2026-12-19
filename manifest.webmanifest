@@ -1,1 +1,1 @@
-{"background_color": "#ffffff", "display": "standalone", "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}], "lang": "ja", "name": "クイズずかん 銃編", "scope": ".", "short_name": "クイズずかん", "start_url": ".", "theme_color": "#ffffff"}
+{"background_color": "#f7f0dc", "display": "standalone", "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}], "lang": "ja", "name": "クイズずかん 銃編", "scope": ".", "short_name": "クイズずかん", "start_url": ".", "theme_color": "#f7f0dc"}

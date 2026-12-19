@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" data-theme="gun">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#f7f0dc">
 <title>クイズずかん 銃編</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main class="phone">
+<main class="phone" id="phone">
   <header>
     <div class="app-name">クイズずかん</div>
     <div class="theme"><ruby>銃<rt>じゅう</rt></ruby>編</div>
@@ -22,6 +22,7 @@
       <span class="focus-ring" id="focus-ring" hidden></span>
     </div>
     <div class="illustration-zoom" id="illustration-zoom" hidden>
+      <span class="zoom-tag" aria-hidden="true">大きく見ると</span>
       <img id="illustration-zoom-img" alt="" aria-hidden="true">
       <span class="zoom-arrow" aria-hidden="true"></span>
     </div>
