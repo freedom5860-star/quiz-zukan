@@ -1,10 +1,11 @@
 'use strict';
 
 /* クイズずかん 銃編
-   コア機能＋イラスト（全体像＋部品拡大）。カード・ゲージ・報酬・効果音・読み上げは入れない。 */
+   コア機能＋イラスト（全体像＋部品拡大）＋報酬カード・ゲージ（0.4.0）。
+   効果音・読み上げは入れない。カード画像・豆知識は cards.js（開くときに読み込む）。 */
 
 const SAVE_KEY = 'quiz-zukan-save-v1';
-const SAVE_VERSION = 1;
+const SAVE_VERSION = 2; // 0.4.0で報酬（ゲージ・未開封・所持カード）を追加。旧セーブは移行する
 const PAIR_MIN_DISTANCE = 6; // 同じ対象の2問は少なくとも5問あいだに挟む
 const RETRY_MIN_OFFSET = 3;  // 間違えた問題は3〜5問あとに再出題
 const RETRY_MAX_OFFSET = 5;
@@ -132,6 +133,7 @@ function createState(questions, rng) {
     recentIds: [],       // 直近に出した問題（現在を含む）
     round: 1,
     stats: { answered: 0, correct: 0, wrong: 0, byId: {} },
+    rewards: { gun: createReward() },
   };
   presentNext(state, questions, rng);
   return state;
@@ -248,13 +250,130 @@ function answerCurrent(state, questions, selectedIndex, rng) {
   if (correct) record.correct += 1; else record.wrong += 1;
   record.lastResult = correct ? 'correct' : 'wrong';
   if (!correct) scheduleRetry(state, questions, rng);
-  return { correct: correct };
+  // ゲージ加算は回答確定時に1回だけ。answered済みなら冒頭で null を返すため、
+  // 再表示・再開・二重タップで二重加算しない。不正解は±0。
+  const gaugeResult = correct
+    ? applyGauge(state, GAUGE_CORRECT)
+    : { gauge: rewardOf(state).gauge, packs: rewardOf(state).packs, packsGained: 0 };
+  return {
+    correct: correct,
+    gauge: gaugeResult.gauge,
+    packs: gaugeResult.packs,
+    packsGained: gaugeResult.packsGained,
+  };
 }
 
 function advance(state, questions, rng) {
   if (!state.answered) return false;
   presentNext(state, questions, rng);
   return true;
+}
+
+
+/* ---------- 報酬カード・ゲージ（0.4.0） ---------- */
+
+/* テーマ別に報酬を持つ。テーマが1つの間も構造はテーマ別にしておく。 */
+const CURRENT_THEME = 'gun';
+const GAUGE_MAX = 10;       // 満タンで未開封カード1枚分
+const GAUGE_CORRECT = 2;    // 正解+2、不正解±0（2026-12-20決定）
+const GAUGE_DUPLICATE = 1;  // 重複カードは一律ゲージ+1（レア度で変えない）
+
+/* 抽選の重み: レア度配分18/9/3を確率として使う（2026-12-20決定をSPECへ明記）。
+   まずレア度を ノーマル60%／レア30%／スーパーレア10% で決め、
+   そのレア度の中では各カード均等。1枚あたりは
+   ノーマル各約3.33%・レア各約3.33%・スーパーレア各約3.33%で、実は全30枚が等確率になる。 */
+const RARITY_WEIGHTS = [
+  { rarity: 'normal', weight: 0.6 },
+  { rarity: 'rare', weight: 0.3 },
+  { rarity: 'super', weight: 0.1 },
+];
+
+/* カードのIDとレア度だけをここに持つ（抽選・セーブ検証用）。
+   名前・豆知識・画像は cards.js。両者の一致は自動テストで照合する。 */
+const CARD_CATALOG = [
+  ['c01', 'rare'], ['c02', 'normal'], ['c03', 'normal'], ['c04', 'super'],
+  ['c05', 'rare'], ['c06', 'normal'], ['c07', 'normal'], ['c08', 'normal'],
+  ['c09', 'normal'], ['c10', 'super'], ['c11', 'rare'], ['c12', 'normal'],
+  ['c13', 'rare'], ['c14', 'normal'], ['c15', 'normal'], ['c16', 'rare'],
+  ['c17', 'normal'], ['c18', 'normal'], ['c19', 'rare'], ['c20', 'normal'],
+  ['c21', 'normal'], ['c22', 'rare'], ['c23', 'normal'], ['c24', 'normal'],
+  ['c25', 'super'], ['c26', 'rare'], ['c27', 'normal'], ['c28', 'rare'],
+  ['c29', 'normal'], ['c30', 'normal'],
+].map(([id, rarity]) => ({ id: id, rarity: rarity }));
+const CARD_IDS = new Set(CARD_CATALOG.map((c) => c.id));
+
+function createReward() {
+  return { gauge: 0, packs: 0, owned: [] };
+}
+
+function rewardOf(state, theme) {
+  const key = theme || CURRENT_THEME;
+  if (!state.rewards || typeof state.rewards !== 'object') state.rewards = {};
+  if (!state.rewards[key]) state.rewards[key] = createReward();
+  return state.rewards[key];
+}
+
+/* ゲージへ加算する。満タンを超えた分は繰り越し、満タンごとに未開封+1（上限なし）。 */
+function applyGauge(state, delta, theme) {
+  const reward = rewardOf(state, theme);
+  const total = reward.gauge + delta;
+  const packsGained = Math.floor(total / GAUGE_MAX);
+  reward.gauge = total - packsGained * GAUGE_MAX;
+  reward.packs += packsGained;
+  return { gauge: reward.gauge, packs: reward.packs, packsGained: packsGained };
+}
+
+function drawCardId(rng) {
+  const roll = rng();
+  let rarity = RARITY_WEIGHTS[RARITY_WEIGHTS.length - 1].rarity;
+  let cumulative = 0;
+  for (const entry of RARITY_WEIGHTS) {
+    cumulative += entry.weight;
+    if (roll < cumulative) { rarity = entry.rarity; break; }
+  }
+  const pool = CARD_CATALOG.filter((c) => c.rarity === rarity);
+  const index = Math.min(pool.length - 1, Math.floor(rng() * pool.length));
+  return pool[index];
+}
+
+/* 未開封を1枚開ける。抽選・所持追加（重複ならゲージ+1）までをここで確定し、
+   呼び出し側はすぐ保存する。演出の途中で閉じても失われず、二重にも開かない。
+   未開封がなければ null。 */
+function openPack(state, rng, theme) {
+  const reward = rewardOf(state, theme);
+  if (reward.packs <= 0) return null;
+  reward.packs -= 1;
+  const drawn = drawCardId(rng);
+  const duplicate = reward.owned.indexOf(drawn.id) !== -1;
+  let packsGained = 0;
+  if (duplicate) {
+    packsGained = applyGauge(state, GAUGE_DUPLICATE, theme).packsGained;
+  } else {
+    reward.owned.push(drawn.id);
+  }
+  return {
+    cardId: drawn.id,
+    rarity: drawn.rarity,
+    duplicate: duplicate,
+    gauge: reward.gauge,
+    packs: reward.packs,
+    packsGained: packsGained,
+  };
+}
+
+function isValidReward(reward) {
+  if (!reward || typeof reward !== 'object' || Array.isArray(reward)) return false;
+  if (!Number.isInteger(reward.gauge) || reward.gauge < 0 || reward.gauge >= GAUGE_MAX) return false;
+  if (!Number.isSafeInteger(reward.packs) || reward.packs < 0) return false; // 未開封に上限なし（仕様）
+  if (!Array.isArray(reward.owned) || reward.owned.length > CARD_CATALOG.length) return false;
+  if (!reward.owned.every((id) => CARD_IDS.has(id))) return false;
+  if (new Set(reward.owned).size !== reward.owned.length) return false;
+  return true;
+}
+
+function isValidRewards(rewards) {
+  if (!rewards || typeof rewards !== 'object' || Array.isArray(rewards)) return false;
+  return Object.keys(rewards).every((theme) => isValidReward(rewards[theme]));
 }
 
 /* ---------- セーブ ---------- */
@@ -309,17 +428,25 @@ function isValidState(state, questions, options) {
   if (!state.recentIds.every((id) => ids.has(id))) return false;
   if (!Number.isInteger(state.round) || state.round < 1) return false;
   if (!opts.ignoreStats && !isValidStats(state.stats, ids)) return false;
+  if (!opts.ignoreRewards && !isValidRewards(state.rewards)) return false;
   return true;
 }
 
 /* 旧バージョンや stats だけ壊れた保存データは、進行状況を保って補正する。
    中核（現在の問題・順番・再出題待ち）が壊れている場合は null。 */
 function migrateState(state, questions) {
-  if (!isValidState(state, questions, { ignoreVersion: true, ignoreStats: true })) return null;
+  if (!isValidState(state, questions, { ignoreVersion: true, ignoreStats: true, ignoreRewards: true })) return null;
   const ids = new Set(questions.map((q) => q.id));
   state.version = SAVE_VERSION;
   if (!isValidStats(state.stats, ids)) {
     state.stats = { answered: 0, correct: 0, wrong: 0, byId: {} };
+  }
+  // 0.3.x以前のセーブには報酬がない。クイズ進行を保ったまま報酬だけ初期化する。
+  // 報酬だけ壊れている場合も、クイズ進行は失わず報酬だけ初期化する。
+  if (!isValidRewards(state.rewards)) {
+    state.rewards = { gun: createReward() };
+  } else if (!state.rewards[CURRENT_THEME]) {
+    state.rewards[CURRENT_THEME] = createReward();
   }
   return state;
 }
@@ -425,10 +552,43 @@ function initApp() {
   const nextButton = document.getElementById('next');
   const phoneEl = document.getElementById('phone');
   const saveWarningEl = document.getElementById('save-warning');
+  const gaugeLineEl = document.getElementById('gauge-line');
+  const cardButtonEl = document.getElementById('card-button');
+  const cardBadgeEl = document.getElementById('card-badge');
+  const quizScreenEl = document.getElementById('screen-quiz');
+  const cardsScreenEl = document.getElementById('screen-cards');
+  const cardsBackEl = document.getElementById('cards-back');
+  const packButtonEl = document.getElementById('pack-button');
+  const packCountEl = document.getElementById('pack-count');
+  const cardsMessageEl = document.getElementById('cards-message');
+  const cardGridEl = document.getElementById('card-grid');
+  const cardsProgressTextEl = document.getElementById('cards-progress-text');
+  const cardsProgressFillEl = document.getElementById('cards-progress-fill');
+  const detailOverlayEl = document.getElementById('detail-overlay');
+  const detailFlipEl = document.getElementById('detail-flip');
+  const detailFrontEl = document.getElementById('detail-front');
+  const detailBackEl = document.getElementById('detail-back');
+  const detailCloseEl = document.getElementById('detail-close');
+  const stageOverlayEl = document.getElementById('stage-overlay');
+  const stageMessageEl = document.getElementById('stage-message');
+  const stageSubEl = document.getElementById('stage-sub');
+  const stageFlipEl = document.getElementById('stage-flip');
+  const stageSealedEl = document.getElementById('stage-sealed');
+  const stageRevealedEl = document.getElementById('stage-revealed');
+  const stageCloseEl = document.getElementById('stage-close');
+  const stageAgainEl = document.getElementById('stage-again');
   const rng = Math.random;
+  const reducedMotion = typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let questions = [];
   let byId = {};
   let state = null;
+  let cardsData = null;        // cards.js 読み込み後に30枚分が入る
+  let cardsLoadPromise = null;
+  let opening = false;         // 開封演出中（連打・二重開封防止）
+  let openingTimer = null;     // 開封演出のタイマー（途中で閉じたら止める）
+  let gaugeTimer = null;
+  let lastFocusEl = null;      // オーバーレイを閉じたときに戻すフォーカス
 
   function getStorage() {
     try {
@@ -442,6 +602,36 @@ function initApp() {
     const saved = saveToStorage(getStorage(), state);
     if (saveWarningEl) saveWarningEl.hidden = saved;
     return saved;
+  }
+
+  /* ヘッダーのゲージ線と未開封バッジ。displayGauge を渡すと演出用に
+     実際のゲージより遅れて表示できる（満タン→リセット、重複チップ到着時など）。 */
+  function renderHeader(displayGauge, displayPacks) {
+    if (!state) return;
+    const reward = rewardOf(state);
+    const gauge = displayGauge === undefined ? reward.gauge : displayGauge;
+    const packs = displayPacks === undefined ? reward.packs : displayPacks;
+    if (gaugeLineEl) {
+      gaugeLineEl.style.width = (gauge / GAUGE_MAX * 100) + '%';
+      gaugeLineEl.setAttribute('aria-valuenow', String(gauge));
+    }
+    if (cardBadgeEl) {
+      cardBadgeEl.textContent = String(packs);
+      cardBadgeEl.hidden = packs <= 0;
+    }
+    if (cardButtonEl) {
+      cardButtonEl.setAttribute('aria-label',
+        packs > 0 ? 'カード、あけていないカードが' + packs + 'まい' : 'カード');
+    }
+  }
+
+  /* 満タンになったとき: まず線を全幅まで伸ばしてから、リセット後の実値へ戻す */
+  function animateGaugeFull() {
+    if (!state) return;
+    const reward = rewardOf(state);
+    renderHeader(GAUGE_MAX, reward.packs);
+    if (gaugeTimer) clearTimeout(gaugeTimer);
+    gaugeTimer = setTimeout(() => { gaugeTimer = null; renderHeader(); }, reducedMotion ? 60 : 700);
   }
 
   function renderIllustration(question) {
@@ -515,6 +705,7 @@ function initApp() {
   }
 
   function render(focusTarget) {
+    renderHeader();
     const question = byId[state.currentId];
     // 答えた後は拡大図が縮むため、先に状態クラスを付けてから配置を計算する
     if (phoneEl) phoneEl.classList.toggle('answered', !!state.answered);
@@ -545,6 +736,7 @@ function initApp() {
         if (result) {
           persist();
           render('next');
+          if (result.packsGained > 0) animateGaugeFull();
         }
       });
       choicesEl.appendChild(button);
@@ -579,7 +771,7 @@ function initApp() {
 
   // 画面回転・幅変更でもリングと拡大位置を合わせ直す
   window.addEventListener('resize', () => {
-    if (state && byId[state.currentId]) {
+    if (state && byId[state.currentId] && quizScreenEl && !quizScreenEl.hidden) {
       fitIllustration();
       renderIllustration(byId[state.currentId]);
     }
@@ -589,6 +781,342 @@ function initApp() {
     if (advance(state, questions, rng)) {
       persist();
       render('question');
+    }
+  });
+
+
+  /* ---------- カード一覧・詳細・開封 ---------- */
+
+  const RARITY_LABEL = { normal: 'ノーマル', rare: 'レア', super: 'スーパーレア' };
+  const RARITY_STARS = { normal: '★☆☆', rare: '★★☆', super: '★★★' };
+
+  /* cards.js（約770KB）はカードを開くときに読み込む。クイズの初回表示を重くしないため。
+     service worker が事前にキャッシュするのでオフラインでも開ける。 */
+  function loadCardsData() {
+    if (cardsData) return Promise.resolve(cardsData);
+    if (cardsLoadPromise) return cardsLoadPromise;
+    cardsLoadPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'cards.js';
+      script.onload = () => {
+        if (window.QUIZ_CARDS && window.QUIZ_CARDS.length === CARD_CATALOG.length) {
+          cardsData = window.QUIZ_CARDS;
+          resolve(cardsData);
+        } else {
+          cardsLoadPromise = null;
+          reject(new Error('cards.js: データが不正'));
+        }
+      };
+      script.onerror = () => {
+        cardsLoadPromise = null;
+        script.remove();
+        reject(new Error('cards.js: 読み込み失敗'));
+      };
+      document.head.appendChild(script);
+    });
+    return cardsLoadPromise;
+  }
+
+  function cardById(id) {
+    return cardsData ? cardsData.find((c) => c.id === id) : null;
+  }
+
+  function sparksHtml() {
+    return '<span class="card-spark" style="left:6px;top:4px" aria-hidden="true">✦</span>'
+      + '<span class="card-spark" style="right:8px;top:26px;animation-delay:.5s" aria-hidden="true">✦</span>'
+      + '<span class="card-spark" style="left:12px;bottom:34px;animation-delay:1s" aria-hidden="true">✦</span>'
+      + '<span class="card-spark" style="right:6px;bottom:6px;animation-delay:.25s" aria-hidden="true">✦</span>';
+  }
+
+  /* カード表面。detail=true のとき読み・種類も出す（一覧では名前・星・レア度だけ） */
+  function cardFrontHtml(card, detail) {
+    return '<div class="card r-' + card.rarity + '">'
+      + (card.rarity === 'super' ? sparksHtml() : '')
+      + '<div class="card-window"><img src="' + card.image + '" alt=""></div>'
+      + '<div class="card-name">' + rubyToHtml(card.name) + '</div>'
+      + (detail ? '<div class="card-reading">' + escapeHtml(card.reading) + '</div>' : '')
+      + '<div class="card-stars" aria-hidden="true">' + RARITY_STARS[card.rarity] + '</div>'
+      + '<div class="card-rarity">' + RARITY_LABEL[card.rarity] + '</div>'
+      + (detail ? '<div class="card-type">' + escapeHtml(card.type) + '</div>' : '')
+      + '</div>';
+  }
+
+  /* カード裏面（豆知識） */
+  function cardBackHtml(card) {
+    return '<div class="card-back' + (card.rarity === 'super' ? ' r-super-back' : '') + '">'
+      + '<div class="card-back-logo" aria-hidden="true">?</div>'
+      + '<div class="card-back-title">クイズずかん</div>'
+      + '<div class="card-stars" aria-hidden="true">' + RARITY_STARS[card.rarity] + '</div>'
+      + '<div class="card-trivia"><b>' + rubyToHtml(card.name) + '</b>'
+      + '<div class="card-reading">' + escapeHtml(card.reading) + '／' + escapeHtml(card.type) + '</div>'
+      + escapeHtml(card.trivia) + '</div>'
+      + '</div>';
+  }
+
+  /* 未開封カード（裏面で揺れる。レア度で光り方が変わる） */
+  function sealedHtml(rarity) {
+    const glow = rarity === 'super' ? ' glow-super' : rarity === 'rare' ? ' glow-rare' : '';
+    return '<div class="card-back sealed' + glow + '" id="sealed-card" role="button" tabindex="0"'
+      + ' aria-label="あけていないカード。タップしてあける">'
+      + '<div class="card-back-logo" aria-hidden="true">?</div>'
+      + '<div class="card-back-title">クイズずかん</div>'
+      + '<div>タップして あける</div>'
+      + '</div>';
+  }
+
+  function renderCards() {
+    if (!state || !cardsData) return;
+    const reward = rewardOf(state);
+    const owned = new Set(reward.owned);
+    cardsProgressTextEl.textContent = 'あつめた カード ' + owned.size + '／' + cardsData.length + 'まい';
+    cardsProgressFillEl.style.width = (owned.size / cardsData.length * 100) + '%';
+    packButtonEl.hidden = reward.packs <= 0;
+    packCountEl.textContent = 'あけていない カードが ' + reward.packs + 'まい';
+    cardGridEl.innerHTML = '';
+    cardsData.forEach((card) => {
+      if (owned.has(card.id)) {
+        const tile = document.createElement('button');
+        tile.type = 'button';
+        tile.className = 'card-tile';
+        tile.setAttribute('aria-label',
+          card.name.replace(/\{([^|{}]+)\|[^{}]+\}/g, '$1') + '、' + RARITY_LABEL[card.rarity]);
+        tile.innerHTML = cardFrontHtml(card, false);
+        tile.addEventListener('click', () => openDetail(card, tile));
+        cardGridEl.appendChild(tile);
+      } else {
+        const tile = document.createElement('div');
+        tile.className = 'card-tile locked';
+        tile.setAttribute('aria-label', 'まだのカード、' + RARITY_LABEL[card.rarity]);
+        tile.innerHTML = '<div class="card"><div class="card-window"><img src="' + card.image + '" alt=""></div>'
+          + '<div class="card-name">？？？</div>'
+          + '<div class="card-stars" aria-hidden="true">' + RARITY_STARS[card.rarity] + '</div>'
+          + '<div class="card-rarity">' + RARITY_LABEL[card.rarity] + '</div></div>';
+        cardGridEl.appendChild(tile);
+      }
+    });
+  }
+
+  function showCards() {
+    if (!state) return;
+    quizScreenEl.hidden = true;
+    cardsScreenEl.hidden = false;
+    if (phoneEl) phoneEl.classList.remove('answered');
+    cardsMessageEl.hidden = true;
+    window.scrollTo(0, 0);
+    loadCardsData()
+      .then(() => { renderCards(); cardsBackEl.focus(); })
+      .catch(() => {
+        cardsMessageEl.textContent = 'カードを よみこめませんでした。でんぱの ある ところで、もういちど ためしてね。';
+        cardsMessageEl.hidden = false;
+        cardsBackEl.focus();
+      });
+  }
+
+  function showQuiz() {
+    cardsScreenEl.hidden = true;
+    quizScreenEl.hidden = false;
+    render();
+    if (cardButtonEl) cardButtonEl.focus();
+  }
+
+  /* 詳細: タップ（Enter/Space）で裏返し。ドラッグはしない */
+  function openDetail(card, fromEl) {
+    lastFocusEl = fromEl || null;
+    detailFrontEl.innerHTML = cardFrontHtml(card, true);
+    detailBackEl.innerHTML = cardBackHtml(card);
+    detailFlipEl.classList.remove('flipped');
+    detailFlipEl.setAttribute('aria-pressed', 'false');
+    detailOverlayEl.hidden = false;
+    detailCloseEl.focus();
+  }
+
+  function toggleDetailFlip() {
+    const flipped = detailFlipEl.classList.toggle('flipped');
+    detailFlipEl.setAttribute('aria-pressed', String(flipped));
+  }
+
+  function isFocusableVisible(el) {
+    return !!el && !el.hidden && !(el.closest && el.closest('[hidden]'));
+  }
+
+  function closeDetail() {
+    detailOverlayEl.hidden = true;
+    if (isFocusableVisible(lastFocusEl)) lastFocusEl.focus();
+    else if (cardsBackEl) cardsBackEl.focus();
+  }
+
+  function burstParticles(count, chars) {
+    if (reducedMotion) return;
+    const rect = stageFlipEl.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const colors = ['#e6aa00', '#e65a00', '#7fb2d9', '#fff3d6'];
+    for (let i = 0; i < count; i += 1) {
+      const particle = document.createElement('span');
+      particle.className = 'card-particle';
+      particle.textContent = chars[i % chars.length];
+      particle.style.left = cx + 'px';
+      particle.style.top = cy + 'px';
+      const angle = Math.random() * Math.PI * 2;
+      const distance = 90 + Math.random() * 110;
+      particle.style.setProperty('--dx', Math.cos(angle) * distance + 'px');
+      particle.style.setProperty('--dy', (Math.sin(angle) * distance - 30) + 'px');
+      particle.style.color = colors[i % colors.length];
+      document.body.appendChild(particle);
+      setTimeout(() => particle.remove(), 950);
+    }
+  }
+
+  /* 重複カードの「ゲージ+1」チップをヘッダーのゲージ線へ飛ばす */
+  function flyGaugeChip(done) {
+    if (reducedMotion) { done(); return; }
+    const chip = document.createElement('span');
+    chip.className = 'gauge-chip';
+    chip.textContent = 'ゲージ +1';
+    const cardRect = stageFlipEl.getBoundingClientRect();
+    chip.style.left = (cardRect.left + cardRect.width / 2 - 45) + 'px';
+    chip.style.top = (cardRect.bottom + 8) + 'px';
+    document.body.appendChild(chip);
+    const gaugeRect = gaugeLineEl.getBoundingClientRect();
+    const headerRect = document.getElementById('app-header').getBoundingClientRect();
+    requestAnimationFrame(() => {
+      chip.style.left = (headerRect.left + 24) + 'px';
+      chip.style.top = (gaugeRect.top - 30) + 'px';
+      chip.style.opacity = '0.15';
+      chip.style.transform = 'scale(.6)';
+    });
+    setTimeout(() => { chip.remove(); done(); }, 750);
+  }
+
+  /* 未開封を1枚開ける。抽選と保存は先に確定し、演出はその後。
+     演出の途中で閉じてもカード・ゲージは失われない。 */
+  function startOpening(fromEl) {
+    if (opening || !state || !cardsData) return;
+    const gaugeBefore = rewardOf(state).gauge;
+    const rewardBefore = JSON.parse(JSON.stringify(rewardOf(state)));
+    const result = openPack(state, rng);
+    if (!result) return;
+    if (!persist()) {
+      // 保存できないまま演出すると、再読み込みで抽選結果が失われ未開封が復活する。
+      // 開封を取り消して未開封のままにし、知らせる。
+      state.rewards[CURRENT_THEME] = rewardBefore;
+      renderHeader();
+      renderCards();
+      cardsMessageEl.textContent = 'ほぞんできなかったので、カードは あけていません。あきようりょうを たしかめて、もういちど ためしてね。';
+      cardsMessageEl.hidden = false;
+      return;
+    }
+    opening = true;
+    lastFocusEl = fromEl || lastFocusEl;
+    const card = cardById(result.cardId);
+    // 重複のゲージ+1はチップが届くまで線に反映しない。それ以外は即時反映
+    if (result.duplicate) renderHeader(gaugeBefore, result.packs);
+    else renderHeader();
+    renderCards();
+
+    stageMessageEl.textContent = 'タップして あけよう！';
+    stageSubEl.textContent = '';
+    stageCloseEl.hidden = false; // 演出の途中でも閉じられる（結果は保存済み）
+    stageAgainEl.hidden = true;
+    stageFlipEl.classList.remove('flipped');
+    stageSealedEl.innerHTML = sealedHtml(result.rarity);
+    stageRevealedEl.innerHTML = cardFrontHtml(card, true);
+    const oldRays = stageOverlayEl.querySelector('.stage-rays');
+    if (oldRays) oldRays.remove();
+    stageOverlayEl.hidden = false;
+
+    const sealedEl = document.getElementById('sealed-card');
+    sealedEl.focus();
+    let revealed = false;
+    const reveal = () => {
+      if (revealed) return;
+      revealed = true;
+      stageFlipEl.classList.add('flipped');
+      if (result.rarity === 'super' && !reducedMotion) {
+        const rays = document.createElement('div');
+        rays.className = 'stage-rays';
+        rays.setAttribute('aria-hidden', 'true');
+        stageOverlayEl.querySelector('.overlay-box').prepend(rays);
+      }
+      burstParticles(
+        result.rarity === 'super' ? 26 : result.rarity === 'rare' ? 14 : 6,
+        result.rarity === 'super' ? ['✦', '★', '✧'] : ['✦', '・']);
+      stageMessageEl.textContent = result.duplicate
+        ? 'もっている カードでした'
+        : result.rarity === 'super' ? 'スーパーレア！'
+          : result.rarity === 'rare' ? 'レア カード！' : 'あたらしい カード！';
+      stageSubEl.textContent = card.name.replace(/\{([^|{}]+)\|[^{}]+\}/g, '$1')
+        + '（' + RARITY_LABEL[result.rarity] + '）';
+      const finish = () => {
+        opening = false;
+        openingTimer = null;
+        if (stageOverlayEl.hidden) return; // 途中で閉じていたらフォーカスを奪わない
+        stageAgainEl.hidden = rewardOf(state).packs <= 0;
+        stageCloseEl.hidden = false;
+        stageCloseEl.focus();
+      };
+      openingTimer = setTimeout(() => {
+        if (!result.duplicate) { finish(); return; }
+        stageSubEl.textContent = 'ゲージ +1 になるよ';
+        flyGaugeChip(() => {
+          if (result.packsGained > 0) animateGaugeFull();
+          else renderHeader();
+          finish();
+        });
+      }, reducedMotion ? 60 : 750);
+    };
+    sealedEl.addEventListener('click', reveal);
+    sealedEl.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); reveal(); }
+    });
+  }
+
+  function closeStage() {
+    // 開封結果は演出前に保存済みなので、演出の途中でも閉じてよい
+    if (openingTimer) { clearTimeout(openingTimer); openingTimer = null; }
+    opening = false;
+    stageOverlayEl.hidden = true;
+    renderHeader();
+    renderCards();
+    if (isFocusableVisible(packButtonEl)) packButtonEl.focus();
+    else if (isFocusableVisible(lastFocusEl)) lastFocusEl.focus();
+    else cardsBackEl.focus();
+  }
+
+  if (cardButtonEl) cardButtonEl.addEventListener('click', showCards);
+  if (cardsBackEl) cardsBackEl.addEventListener('click', showQuiz);
+  if (packButtonEl) packButtonEl.addEventListener('click', () => startOpening(packButtonEl));
+  if (detailFlipEl) {
+    detailFlipEl.addEventListener('click', toggleDetailFlip);
+    detailFlipEl.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleDetailFlip(); }
+    });
+  }
+  if (detailCloseEl) detailCloseEl.addEventListener('click', closeDetail);
+  if (stageCloseEl) stageCloseEl.addEventListener('click', closeStage);
+  if (stageAgainEl) stageAgainEl.addEventListener('click', () => startOpening(null));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      if (!detailOverlayEl.hidden) closeDetail();
+      else if (!stageOverlayEl.hidden) closeStage();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    // aria-modal のダイアログ表示中は、Tabで背後へ出ないようにする
+    const overlay = !detailOverlayEl.hidden ? detailOverlayEl
+      : !stageOverlayEl.hidden ? stageOverlayEl : null;
+    if (!overlay) return;
+    const focusables = Array.from(overlay.querySelectorAll(
+      'button:not([hidden]), [tabindex="0"]')).filter(isFocusableVisible);
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault(); last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault(); first.focus();
+    } else if (!overlay.contains(document.activeElement)) {
+      event.preventDefault(); first.focus();
     }
   });
 
@@ -646,5 +1174,19 @@ if (typeof module !== 'undefined' && module.exports) {
     FIT_ZOOM_MIN_HEIGHT,
     FIT_BOTTOM_MARGIN,
     ZOOM_SCALE,
+    SAVE_VERSION,
+    CURRENT_THEME,
+    GAUGE_MAX,
+    GAUGE_CORRECT,
+    GAUGE_DUPLICATE,
+    RARITY_WEIGHTS,
+    CARD_CATALOG,
+    createReward,
+    rewardOf,
+    applyGauge,
+    drawCardId,
+    openPack,
+    isValidReward,
+    isValidRewards,
   };
 }

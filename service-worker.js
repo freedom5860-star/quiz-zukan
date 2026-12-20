@@ -4,13 +4,14 @@
    HTML/JS/CSS/JSON はネットワーク優先で更新を取り込み、
    オフライン時はキャッシュへ落とす。アイコンはキャッシュ優先。 */
 const CACHE_PREFIX = 'quiz-zukan-';
-const CACHE_NAME = CACHE_PREFIX + 'v9';
+const CACHE_NAME = CACHE_PREFIX + 'v10'; // 0.4.0 報酬カード・ゲージ
 const ASSETS = [
   './',
   'index.html',
   'style.css',
   'app.js',
   'images.js',
+  'cards.js',
   'questions.json',
   'manifest.webmanifest',
   'icon.svg',

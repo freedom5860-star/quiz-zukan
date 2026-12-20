@@ -12,29 +12,96 @@
 </head>
 <body>
 <main class="phone" id="phone">
-  <header>
+  <header id="app-header">
     <div class="app-name">クイズずかん</div>
-    <div class="theme"><ruby>銃<rt>じゅう</rt></ruby>編</div>
+    <div class="header-right">
+      <!-- テーマ切替（ピル型＋▼）: テーマが1つの間は非表示。構造だけ用意し、
+           2つ目のテーマ追加時に表示して本棚画面へつなぐ。 -->
+      <button class="theme-pill" id="theme-pill" type="button" hidden
+        aria-label="テーマを変える、今は銃編"><span><ruby>銃<rt>じゅう</rt></ruby>編</span><span class="chev" aria-hidden="true">▼</span></button>
+      <div class="theme" id="theme-label"><ruby>銃<rt>じゅう</rt></ruby>編</div>
+      <button class="card-button" id="card-button" type="button" aria-label="カード">
+        <span class="card-mini" aria-hidden="true">?</span>
+        <span class="card-badge" id="card-badge" aria-hidden="true" hidden>0</span>
+      </button>
+    </div>
+    <!-- A''ゲージ: ヘッダーの二重線をテーマ色で塗る（高さは増やさない） -->
+    <span class="gauge-line" id="gauge-line" role="progressbar"
+      aria-label="カードゲージ" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"></span>
   </header>
 
-  <div class="illustration" id="illustration">
-    <div class="illustration-main">
-      <img id="illustration-img" alt="もんだいの え">
-      <span class="focus-ring" id="focus-ring" hidden></span>
+  <section id="screen-quiz" aria-label="クイズ">
+    <div class="illustration" id="illustration">
+      <div class="illustration-main">
+        <img id="illustration-img" alt="もんだいの え">
+        <span class="focus-ring" id="focus-ring" hidden></span>
+      </div>
+      <div class="illustration-zoom" id="illustration-zoom" hidden>
+        <span class="zoom-tag" aria-hidden="true">大きく見ると</span>
+        <img id="illustration-zoom-img" alt="" aria-hidden="true">
+        <span class="zoom-arrow" aria-hidden="true"></span>
+      </div>
     </div>
-    <div class="illustration-zoom" id="illustration-zoom" hidden>
-      <span class="zoom-tag" aria-hidden="true">大きく見ると</span>
-      <img id="illustration-zoom-img" alt="" aria-hidden="true">
-      <span class="zoom-arrow" aria-hidden="true"></span>
+    <p class="question" id="question" tabindex="-1">よみこみちゅう…</p>
+    <p class="question-id" id="question-id" aria-hidden="true"></p>
+    <div class="choices" id="choices"></div>
+    <div class="feedback" id="feedback" aria-live="polite" hidden></div>
+    <button class="next" id="next" type="button" hidden>つぎへ</button>
+  </section>
+
+  <section id="screen-cards" aria-label="カードいちらん" hidden>
+    <div class="cards-head">
+      <button class="back-button" id="cards-back" type="button">← もどる</button>
+      <h1 class="cards-title">カード <span class="cards-theme"><ruby>銃<rt>じゅう</rt></ruby>編</span></h1>
     </div>
-  </div>
-  <p class="question" id="question" tabindex="-1">よみこみちゅう…</p>
-  <p class="question-id" id="question-id" aria-hidden="true"></p>
-  <div class="choices" id="choices"></div>
-  <div class="feedback" id="feedback" aria-live="polite" hidden></div>
-  <button class="next" id="next" type="button" hidden>つぎへ</button>
+    <div class="cards-progress">
+      <span id="cards-progress-text">あつめた カード 0／30まい</span>
+      <span class="cards-progress-bar" aria-hidden="true"><i id="cards-progress-fill"></i></span>
+    </div>
+    <button class="pack-button" id="pack-button" type="button" hidden>
+      <span class="card-mini card-mini-large" aria-hidden="true">?</span>
+      <span class="pack-text"><b id="pack-count">あけていない カードが 0まい</b><small>タップして あける</small></span>
+    </button>
+    <p class="cards-message" id="cards-message" role="status" hidden></p>
+    <div class="card-grid" id="card-grid"></div>
+  </section>
+
   <p class="save-warning" id="save-warning" role="status" hidden>きろくを ほぞんできませんでした。とじると、つづきから はじめられないことが あります。</p>
 </main>
+
+<!-- カード詳細（タップで裏返し。ドラッグなし） -->
+<div class="overlay" id="detail-overlay" hidden>
+  <div class="overlay-box" role="dialog" aria-modal="true" aria-label="カードのくわしいこと">
+    <div class="flip-slot">
+      <div class="flip" id="detail-flip" role="button" tabindex="0" aria-pressed="false"
+        aria-label="カード。タップすると うらがえります">
+        <div class="flip-face flip-front" id="detail-front"></div>
+        <div class="flip-face flip-back-face" id="detail-back"></div>
+      </div>
+    </div>
+    <p class="overlay-hint">カードを タップすると うらがえるよ</p>
+    <button class="overlay-button" id="detail-close" type="button">とじる</button>
+  </div>
+</div>
+
+<!-- 開封演出 -->
+<div class="overlay" id="stage-overlay" hidden>
+  <div class="overlay-box" role="dialog" aria-modal="true" aria-label="カードをあける">
+    <p class="stage-message" id="stage-message" aria-live="polite">タップして あけよう！</p>
+    <div class="flip-slot">
+      <div class="flip" id="stage-flip">
+        <div class="flip-face flip-front" id="stage-sealed"></div>
+        <div class="flip-face flip-back-face" id="stage-revealed"></div>
+      </div>
+    </div>
+    <p class="stage-sub" id="stage-sub"></p>
+    <div class="overlay-buttons">
+      <button class="overlay-button" id="stage-again" type="button" hidden>もう1まい あける</button>
+      <button class="overlay-button" id="stage-close" type="button" hidden>とじる</button>
+    </div>
+  </div>
+</div>
+
 <script src="images.js"></script>
 <script src="app.js"></script>
 </body>
